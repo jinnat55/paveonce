@@ -16,7 +16,7 @@ for (const [name, w, h] of [["wide", 1440, 900], ["phone", 390, 844]]) {
   page.on("console", (m) => m.type() === "error" && console.log(name, "console:", m.text()));
   page.on("pageerror", (e) => console.log(name, "error:", e.message));
   await page.goto("http://localhost:8765/");
-  await page.waitForTimeout(3500);
+  await page.waitForTimeout(6000);
   await page.screenshot({ path: `${out}/${name}-queue.png` });
   await page.click(".row");
   await page.waitForTimeout(3000);

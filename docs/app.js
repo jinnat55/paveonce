@@ -159,7 +159,7 @@ function render() {
   const el = $("content");
   $("filters").hidden = state.tab === "proof";
   if (state.tab === "queue") {
-    el.innerHTML = `<p class="note">Blocks in poor condition (rated 6 or lower), ranked by the chance of a utility cut within a year if paved today.</p>
+    el.innerHTML = `<p class="note">Blocks in poor condition (rated 6 or lower), ranked by the chance of a utility permit within a year if paved today.${!state.q && shown[1]?.risk === shown[0]?.risk ? ` The records support no higher figure than ${percent(shown[0].risk)}, so the busiest blocks share it.` : ""}</p>
       <div class="action"><button id="export">Download this list (CSV)</button>${state.list.length ? `<button class="ghost" id="clear">Clear my paving list (${state.list.length})</button>` : ""}</div>${rows(shown)}`;
     $("export").onclick = exportCsv;
     if (state.list.length) $("clear").onclick = () => { state.list = []; save(); render(); };

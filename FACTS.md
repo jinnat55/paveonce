@@ -1,16 +1,17 @@
 # Claims and where they come from
 
-After the first pipeline run, `docs/data/summary.json` is the source for every number on screen, in the
-video and on Devpost. The figures below are a preliminary check (23 Dec 2026, a JavaScript port of the
-same logic run on live NYC Open Data) and must be replaced by the pipeline's output.
+`docs/data/summary.json` is the source for every number on screen, in the video and on Devpost.
+Snapshot built 22 Dec 2026 (UTC) from live NYC Open Data:
 
-| Claim (preliminary) | Value |
+| Claim | Value |
 |---|---|
 | Blocks paved in 2024 with a utility permit within a year | 996 of 4,812 (20.7%) |
 | Blocks paved in 2025 (complete year only) | 919 of 4,594 (20.0%) |
+| Both years: within 90 days | 562 of 9,406 |
 | Model AUC, 2024 / 2025 (trained on 2023) | 0.74 / 0.72 |
 | Counting past permits only, AUC | 0.68 / 0.66 |
 | Hit rate in the top 10% flagged, 2024 / 2025 | 50% / 49% |
+| Highest stated band, said vs happened, 2024 / 2025 | 53% vs 51% / 53% vs 53% |
 
 ## External sources
 - NY State Comptroller audit of NYC DOT: https://www.osc.ny.gov/files/state-agencies/audits/pdf/sga-2022-20n6.pdf
