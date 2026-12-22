@@ -24,6 +24,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m unittest discover -s tests
+      - run: node --test tests/logic.test.mjs
       - run: python pipeline/build.py
       - name: Keep the data snapshot in the repository
         run: |
@@ -32,8 +33,6 @@ jobs:
           git add docs/data
           git diff --cached --quiet || (git commit -m "data: refresh NYC snapshot" && git push)
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs

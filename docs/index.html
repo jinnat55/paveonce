@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaveOnce: find the blocks that get dug up again</title>
+<meta name="description" content="Check which NYC blocks are likely to be cut open again before the city paves them.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2314171b'/><path d='M3 8h3m2 0h3m2 0h1' stroke='%23ffc72c' stroke-width='2.5'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="map" aria-label="3D map of street blocks. Use the list to select a block with the keyboard."></canvas>
+<div id="tip" hidden></div>
+<aside id="panel">
+  <header>
+    <h1>Pave<span>Once</span></h1>
+    <p id="lede">Loading New York City street records…</p>
+  </header>
+  <nav role="tablist" aria-label="Views">
+    <button role="tab" id="tab-queue" aria-selected="true">Before you pave</button>
+    <button role="tab" id="tab-audit" aria-selected="false">What happened</button>
+    <button role="tab" id="tab-proof" aria-selected="false">Can you trust it?</button>
+  </nav>
+  <div id="filters">
+    <label>Borough
+      <select id="boro"><option>Brooklyn</option><option>Manhattan</option><option>Queens</option><option>Bronx</option><option>Staten Island</option></select>
+    </label>
+    <label>Street <input id="q" type="search" placeholder="e.g. Grove" autocomplete="off"></label>
+  </div>
+  <section id="content" aria-live="polite"></section>
+  <footer id="foot"></footer>
+</aside>
+<section id="card" hidden aria-live="polite"></section>
+<div id="legend"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
