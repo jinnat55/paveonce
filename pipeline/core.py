@@ -160,8 +160,12 @@ def calibrator(scores, y, bins=20):
     pairs = sorted(zip(scores, y))
     size = max(1, len(pairs) // bins)
     blocks = []  # [score_sum, hits, n]
-    for i in range(0, len(pairs), size):
-        chunk = pairs[i:i + size]
+    i = 0
+    while i < len(pairs):
+        j = min(i + size, len(pairs))
+        while j < len(pairs) and pairs[j][0] == pairs[j - 1][0]:
+            j += 1  # never split equal scores: they were sorted by outcome
+        chunk, i = pairs[i:j], j
         blocks.append([sum(s for s, _ in chunk), sum(t for _, t in chunk), len(chunk)])
         while len(blocks) > 1 and (blocks[-2][1] * blocks[-1][2] >= blocks[-1][1] * blocks[-2][2]
                                    or blocks[-1][2] < size):

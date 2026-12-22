@@ -59,6 +59,12 @@ class Core(unittest.TestCase):
         self.assertEqual(calibrate(curve, 5), rates[-1])
 
 
+class Ties(unittest.TestCase):
+    def test_calibration_keeps_tied_scores_together(self):
+        curve = calibrator([0.1] * 900 + [0.9] * 100, ([1] + [0] * 9) * 100)
+        self.assertAlmostEqual(curve[0][1], 0.1, delta=0.001)
+
+
 class EndToEnd(unittest.TestCase):
     def test_build(self):
         random.seed(2)
