@@ -1,0 +1,135 @@
+{
+ "built": "2026-12-22",
+ "cohortYears": [
+  2024,
+  2025
+ ],
+ "paved": 9406,
+ "recut": 1915,
+ "within90": 562,
+ "mapped": 8844,
+ "queue": 11667,
+ "topCompanies": [
+  [
+   "CONSOLIDATED EDISON",
+   940
+  ],
+  [
+   "THE BROOKLYN UNION GAS COMPANY D/B/A NATIONAL GRID NY",
+   649
+  ],
+  [
+   "NYC DEPT OF ENVIRONMENTAL PROTECTION",
+   77
+  ],
+  [
+   "VERRA MOBILITY ELECTRICAL ENTERPRISES, INC.",
+   64
+  ],
+  [
+   "HARRIS WATER MAIN & SEWER CONTRACTORS, INC.",
+   51
+  ],
+  [
+   "CABLEVISION SYSTEMS NEW YORK CITY CORPORATION",
+   34
+  ],
+  [
+   "JOSEPH L. BALKAN, INC.",
+   31
+  ],
+  [
+   "JLJ IV ENTERPRISES,INC.",
+   29
+  ]
+ ],
+ "backtest": {
+  "trainedOn": 2023,
+  "years": [
+   {
+    "year": 2024,
+    "blocks": 4812,
+    "recut": 996,
+    "base": 0.20698254364089774,
+    "modelAuc": 0.738002192206983,
+    "countAuc": 0.6791039945947311,
+    "modelTop": 0.498960498960499,
+    "modelCaught": 0.24096385542168675,
+    "countTop": 0.4802494802494803,
+    "countCaught": 0.2319277108433735,
+    "bins": [
+     {
+      "label": "0",
+      "n": 3492,
+      "rate": 0.12972508591065293
+     },
+     {
+      "label": "1",
+      "n": 446,
+      "rate": 0.35201793721973096
+     },
+     {
+      "label": "2-3",
+      "n": 459,
+      "rate": 0.4008714596949891
+     },
+     {
+      "label": "4-7",
+      "n": 325,
+      "rate": 0.47692307692307695
+     },
+     {
+      "label": "8+",
+      "n": 90,
+      "rate": 0.5222222222222223
+     }
+    ]
+   },
+   {
+    "year": 2025,
+    "blocks": 4594,
+    "recut": 919,
+    "base": 0.2000435350457118,
+    "modelAuc": 0.7165348315604806,
+    "countAuc": 0.6554518738942803,
+    "modelTop": 0.49019607843137253,
+    "modelCaught": 0.24483133841131666,
+    "countTop": 0.4444444444444444,
+    "countCaught": 0.2219804134929271,
+    "bins": [
+     {
+      "label": "0",
+      "n": 3417,
+      "rate": 0.13637693883523558
+     },
+     {
+      "label": "1",
+      "n": 390,
+      "rate": 0.32564102564102565
+     },
+     {
+      "label": "2-3",
+      "n": 416,
+      "rate": 0.3629807692307692
+     },
+     {
+      "label": "4-7",
+      "n": 273,
+      "rate": 0.4468864468864469
+     },
+     {
+      "label": "8+",
+      "n": 98,
+      "rate": 0.5408163265306123
+     }
+    ]
+   }
+  ],
+  "uses": "model"
+ },
+ "sources": {
+  "permits": "tqtj-sjs8",
+  "paving": "ffaf-8mrv",
+  "ratings": "6yyb-pb25"
+ }
+}
