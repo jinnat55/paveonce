@@ -26,7 +26,7 @@ for row in range(46):
         ratings.append({"boroughname": "Brooklyn", "onstreetna": on, "fromstreet": a, "tostreet": b, "tostreetna": b,
                         "systemrating": str(random.randint(2, 10)), "inspection": "2026-10-01",
                         "the_geom": {"coordinates": [[[x, y], [x + .0026, y - .0001]]]}})
-summary, blocks = build.build(permits, paved, ratings, "2026-12-23")
+summary, blocks, streets = build.build(permits, paved, ratings, "2026-12-23")
 summary["sample"] = True
 site = root / "dev" / "site"
 shutil.rmtree(site, ignore_errors=True)
@@ -34,4 +34,5 @@ shutil.copytree(root / "docs", site)
 (site / "data").mkdir(exist_ok=True)
 (site / "data" / "summary.json").write_text(json.dumps(summary))
 (site / "data" / "blocks.json").write_text(json.dumps(blocks))
+(site / "data" / "streets.json").write_text(json.dumps(streets))
 print(len(blocks["audit"]), len(blocks["queue"]))

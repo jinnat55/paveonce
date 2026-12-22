@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from core import (BOROUGH_CODE, HORIZON, History, auc, block_key, fit_logistic,  # noqa: E402
+from core import (BOROUGH_CODE, HORIZON, History, auc, block_key, calibrate, calibrator, fit_logistic,  # noqa: E402
                   is_utility, predict, top_share)
 
 BASE = "https://data.cityofnewyork.us/resource/{}.json?{}"
@@ -110,6 +110,7 @@ def build(permit_rows, paved_rows, rating_rows, today):
 
     Xtr, ytr = xy(train)
     w = fit_logistic(Xtr, ytr)
+    curve = calibrator([predict(w, x) for x in Xtr], ytr)  # training year only
     backtest = {"trainedOn": train, "years": []}
     model_wins = []
     for year in tests:
@@ -120,6 +121,13 @@ def build(permit_rows, paved_rows, rating_rows, today):
                "modelAuc": auc(model, y), "countAuc": auc(count, y)}
         row["modelTop"], row["modelCaught"] = top_share(model, y)
         row["countTop"], row["countCaught"] = top_share(count, y)
+        shown = [calibrate(curve, p) for p in model]
+        row["reliability"] = []
+        for lo, hi in ((0, .15), (.15, .3), (.3, .45), (.45, 1.01)):
+            sel = [(p, t) for p, t in zip(shown, y) if lo <= p < hi]
+            if sel:
+                row["reliability"].append({"said": sum(p for p, _ in sel) / len(sel),
+                                           "happened": sum(t for _, t in sel) / len(sel), "n": len(sel)})
         row["bins"] = []
         for label, lo, hi in (("0", 0, 0), ("1", 1, 1), ("2-3", 2, 3), ("4-7", 4, 7), ("8+", 8, 10**9)):
             sel = [t for x, t in zip(X, y) if lo <= round(2.718281828459045 ** x[0] - 1) <= hi]
@@ -130,14 +138,20 @@ def build(permit_rows, paved_rows, rating_rows, today):
     backtest["uses"] = "model" if use_model else "count"
 
     if use_model:
-        def score(key, asof):
+        def raw(key, asof):
             return predict(w, hist.features(key, asof))
+
+        def score(key, asof):
+            return calibrate(curve, raw(key, asof))
     else:
         rates = [b["rate"] for b in backtest["years"][0]["bins"]]
 
         def score(key, asof):
             n = round(2.718281828459045 ** hist.features(key, asof)[0] - 1)
             return rates[0 if n == 0 else 1 if n == 1 else 2 if n <= 3 else 3 if n <= 7 else 4]
+
+    if not use_model:
+        raw = score
 
     who_ids, who_list = {}, []
 
@@ -170,8 +184,10 @@ def build(permit_rows, paved_rows, rating_rows, today):
         ahead = [r for r in hist.window(key, now, now + 180) if r[1]]
         queue.append([b["name"], b["a"], b["b"], b["boro"], b["rating"], b["line"],
                       round(score(key, now), 3), len(recent), len(ahead),
-                      sorted({wid(r[3]) for r in recent + ahead})[:6]])
-    queue.sort(key=lambda q: (-q[6], q[4]))
+                      sorted({wid(r[3]) for r in recent + ahead})[:6], round(raw(key, now), 5)])
+    queue.sort(key=lambda q: (-q[10], q[4]))
+    for q in queue:
+        q.pop()
 
     summary = {
         "built": today, "cohortYears": tests, "paved": total, "recut": recut, "within90": fast,
@@ -180,7 +196,11 @@ def build(permit_rows, paved_rows, rating_rows, today):
         "backtest": backtest,
         "sources": {"permits": PERMITS, "paving": PAVED, "ratings": RATINGS},
     }
-    return summary, {"who": who_list, "audit": audit, "queue": queue}
+    streets = {}
+    for b in info.values():
+        ends = (b["line"][0], b["line"][-1])
+        streets.setdefault(b["boro"], []).append([c for pt in ends for c in pt])
+    return summary, {"who": who_list, "audit": audit, "queue": queue}, streets
 
 
 def main():
@@ -191,10 +211,11 @@ def main():
                   "project_type='Block' AND location_actual_paving_end_date>='2023-01-01'")
     ratings = fetch(RATINGS, "boroughname,onstreetna,fromstreet,tostreetna,systemrating,inspection,the_geom",
                     "inspection>='2021-01-01'", page=20000)
-    summary, blocks = build(permits, paved, ratings, today)
+    summary, blocks, streets = build(permits, paved, ratings, today)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "summary.json").write_text(json.dumps(summary, indent=1))
     (OUT / "blocks.json").write_text(json.dumps(blocks, separators=(",", ":")))
+    (OUT / "streets.json").write_text(json.dumps(streets, separators=(",", ":")))
     print(json.dumps(summary, indent=1))
 
 

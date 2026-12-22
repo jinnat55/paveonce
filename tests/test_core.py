@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
 import build  # noqa: E402
-from core import History, auc, block_key, fit_logistic, is_utility, predict, top_share  # noqa: E402
+from core import History, auc, block_key, calibrate, calibrator, fit_logistic, is_utility, predict, top_share  # noqa: E402
 
 K = ("313980", "336930", "375430")
 
@@ -48,6 +48,17 @@ class Core(unittest.TestCase):
         self.assertGreater(predict(w, [0.9]), predict(w, [0.1]) + 0.4)
 
 
+    def test_calibration_is_monotone_and_matches_observed_rates(self):
+        random.seed(3)
+        scores = [random.random() for _ in range(4000)]
+        y = [1 if random.random() < s / 2 else 0 for s in scores]  # raw score is 2x too confident
+        curve = calibrator(scores, y)
+        rates = [r for _, r in curve]
+        self.assertEqual(rates, sorted(rates))
+        self.assertAlmostEqual(calibrate(curve, 0.8), 0.4, delta=0.08)
+        self.assertEqual(calibrate(curve, 5), rates[-1])
+
+
 class EndToEnd(unittest.TestCase):
     def test_build(self):
         random.seed(2)
@@ -69,8 +80,9 @@ class EndToEnd(unittest.TestCase):
             ratings.append({"boroughname": "Brooklyn", "fromstreet": "A ST", "tostreetna": "B ST", "systemrating": "3",
                             "inspection": "2026-01-01", "onstreetna": f"STREET {i}",
                             "the_geom": {"coordinates": [[[-73.9, 40.7], [-73.901, 40.701]]]}})
-        summary, blocks = build.build(permits, paved, ratings, "2026-12-23")
+        summary, blocks, streets = build.build(permits, paved, ratings, "2026-12-23")
         self.assertEqual(summary["paved"], 100)
+        self.assertEqual(len(streets["Brooklyn"]), 200)
         self.assertEqual(summary["backtest"]["trainedOn"], 2023)
         self.assertTrue(blocks["audit"] and blocks["queue"])
         self.assertGreaterEqual(blocks["queue"][0][6], blocks["queue"][-1][6])

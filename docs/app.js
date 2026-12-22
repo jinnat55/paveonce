@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const state = { tab: "queue", boro: "Brooklyn", q: "", pick: null, list: [] };
-let summary, data, items = [], shown = [];
+let summary, data, streets = {}, baseMesh = null, items = [], shown = [];
 
 /* ---------- 3D scene ---------- */
 const canvas = $("map");
@@ -31,8 +31,8 @@ function placeCamera() {
   const p = view.pitch * pc.math.DEG_TO_RAD, y = view.yaw * pc.math.DEG_TO_RAD;
   camera.setPosition(view.x + view.dist * Math.cos(p) * Math.sin(y), view.dist * Math.sin(p), view.z + view.dist * Math.cos(p) * Math.cos(y));
   camera.lookAt(view.x, 0, view.z);
-  // slide sideways so the side panel does not cover the middle of the map
-  if (innerWidth > 860) camera.translateLocal(-196 * (2 * view.dist * Math.tan(17.5 * pc.math.DEG_TO_RAD)) / innerHeight, 0, 0);
+  // slide sideways so the panel (and an open card) do not cover the middle of the map
+  if (innerWidth > 860) camera.translateLocal(-($("card").hidden ? 196 : 30) * (2 * view.dist * Math.tan(17.5 * pc.math.DEG_TO_RAD)) / innerHeight, 0, 0);
 }
 app.on("update", (dt) => {
   const k = still ? 1 : 1 - Math.pow(0.002, dt);
@@ -93,8 +93,8 @@ function draw() {
   const base = batch(), risk = batch();
   for (const it of items) {
     const t = state.tab === "audit" ? soon(it.cuts[0]?.[0]) : heat(it.risk);
-    if (t <= 0.02) slab(base, it.pts, 16, 2, [52, 60, 72]);
-    else slab(risk, it.pts, 26, 8 + t * t * 190, ramp(t));
+    if (t <= 0.02) slab(base, it.pts, 16, 4, [105, 114, 128]);
+    else slab(risk, it.pts, 26, 8 + t * t * 130, ramp(t));
   }
   addMesh(base);
   addMesh(risk);
@@ -113,7 +113,10 @@ function highlight() {
 function rebuild(fit) {
   const audit = state.tab === "audit";
   const rows = (audit ? data.audit : data.queue).filter((r) => r[3] === state.boro);
-  const xy = projector(rows.map((r) => r[audit ? 5 : 5]));
+  // one projection per borough, so both views and the street grid line up
+  const all = data.queue.concat(data.audit).filter((r) => r[3] === state.boro);
+  const xy = projector(all.map((r) => r[5]));
+  drawStreets(xy);
   items = rows.map((r) => audit
     ? { on: r[0], a: r[1], b: r[2], boro: r[3], paved: r[4], pts: r[5].map(xy), cuts: r[6] }
     : { on: r[0], a: r[1], b: r[2], boro: r[3], rating: r[4], pts: r[5].map(xy), risk: r[6], recent: r[7], ahead: r[8], who: r[9] });
@@ -121,7 +124,19 @@ function rebuild(fit) {
   $("card").hidden = true;
   filter();
   draw();
-  if (fit) Object.assign(goal, { x: 0, z: 0, dist: 11000, pitch: 48 });
+  if (fit) frame(all.map((r) => xy(r[5][0])));
+}
+function frame(points) {
+  const pick = (k, q) => { const v = points.map((p) => p[k]).sort((a, b) => a - b); return v[Math.floor(q * (v.length - 1))] ?? 0; };
+  const x0 = pick(0, 0.02), x1 = pick(0, 0.98), z0 = pick(1, 0.02), z1 = pick(1, 0.98);
+  Object.assign(goal, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, dist: Math.max(3000, Math.max(x1 - x0, z1 - z0) * 1.35), pitch: 52 });
+}
+function drawStreets(xy) {
+  if (baseMesh) { baseMesh.destroy(); baseMesh = null; }
+  const b = batch();
+  for (const [x1, y1, x2, y2] of streets[state.boro] || []) slab(b, [xy([x1, y1]), xy([x2, y2])], 9, 1, [52, 60, 72]);
+  baseMesh = addMesh(b);
+  if (baseMesh) meshes.pop(); // managed here, not by draw()
 }
 function filter() {
   const q = state.q.trim().toUpperCase();
@@ -164,6 +179,7 @@ function proof(el) {
       return `<h2>Paved in ${y.year}: ${y.blocks.toLocaleString("en-US")} blocks</h2>
       ${bar("Any block", y.base, max)}${bar("Top 10% flagged", t.uses === "model" ? y.modelTop : y.countTop, max)}
       <p class="note">The flagged tenth holds ${percent(t.uses === "model" ? y.modelCaught : y.countCaught)} of all later cuts. Ranking score (AUC, 0.5 is a coin toss): ${y.modelAuc.toFixed(2)} for the model, ${y.countAuc.toFixed(2)} for simply counting past permits.</p>
+      ${(y.reliability || []).length && t.uses === "model" ? `<h2>When it says a number, what happens?</h2><table><tr><th>It said</th><th>It happened</th><th>Blocks</th></tr>${y.reliability.map((r) => `<tr><td>${percent(r.said)}</td><td>${percent(r.happened)}</td><td>${r.n.toLocaleString("en-US")}</td></tr>`).join("")}</table>` : ""}
       <h2>Later cuts, by utility permits the year before paving</h2>${y.bins.map((b) => bar(`${b.label} permit${b.label === "1" ? "" : "s"}`, b.rate, max)).join("")}`;
     }).join("") + `<p class="note">Limits: it cannot foresee emergencies, permits are not proof of a cut, and blocks are matched by street names, so some are missed.</p>`;
 }
@@ -190,7 +206,7 @@ function select(i, fly) {
   c.querySelector(".x").onclick = () => { state.pick = null; c.hidden = true; highlight(); render(); };
   if (fly) {
     const [x, z] = i.pts[Math.floor(i.pts.length / 2)];
-    Object.assign(goal, { x, z, dist: 1500, pitch: 42 });
+    Object.assign(goal, { x, z, dist: 2300, pitch: 62 });
   }
 }
 const key = (i) => `${i.boro}|${i.on}|${i.a}|${i.b}`;
@@ -267,7 +283,7 @@ function legend() {
 /* ---------- start ---------- */
 try {
   const get = async (f) => { const r = await fetch(`data/${f}`); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); };
-  [summary, data] = await Promise.all([get("summary.json"), get("blocks.json")]);
+  [summary, data, streets] = await Promise.all([get("summary.json"), get("blocks.json"), get("streets.json").catch(() => ({}))]);
   try { state.list = JSON.parse(localStorage.getItem("paveonce-list") || "[]"); } catch { /* private window */ }
   $("lede").innerHTML = `New York paves a street, then it gets opened again. <b>${percent(summary.recut / summary.paved)} of paved blocks</b> get a utility digging permit within a year. Check before you pave.`;
   $("foot").innerHTML = `${summary.sample ? "<b>SAMPLE DATA, not real records.</b> " : ""}NYC Open Data, built ${summary.built}. <a href="https://github.com/jinnat55/paveonce">Method and code</a> · 3D by PlayCanvas`;

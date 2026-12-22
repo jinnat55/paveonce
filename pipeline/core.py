@@ -149,3 +149,34 @@ def top_share(scores, y, share=0.1):
     k = max(1, round(len(ranked) * share))
     hits = sum(ranked[:k])
     return hits / k, hits / max(1, sum(y))
+
+
+def calibrator(scores, y, bins=20):
+    """Map raw model scores to the rates actually observed in the training year.
+
+    Equal-sized score bands, pooled until the rate never falls as the score rises.
+    Returns points [(mean score, observed rate)].
+    """
+    pairs = sorted(zip(scores, y))
+    size = max(1, len(pairs) // bins)
+    blocks = []  # [score_sum, hits, n]
+    for i in range(0, len(pairs), size):
+        chunk = pairs[i:i + size]
+        blocks.append([sum(s for s, _ in chunk), sum(t for _, t in chunk), len(chunk)])
+        while len(blocks) > 1 and (blocks[-2][1] * blocks[-1][2] >= blocks[-1][1] * blocks[-2][2]
+                                   or blocks[-1][2] < size):
+            last = blocks.pop()
+            blocks[-1] = [a + b for a, b in zip(blocks[-1], last)]
+    return [(s / n, h / n) for s, h, n in blocks]
+
+
+def calibrate(points, score):
+    """Linear interpolation between calibration points, flat beyond the ends."""
+    xs = [p[0] for p in points]
+    i = bisect_left(xs, score)
+    if i == 0:
+        return points[0][1]
+    if i == len(points):
+        return points[-1][1]
+    (x0, y0), (x1, y1) = points[i - 1], points[i]
+    return y0 + (y1 - y0) * (score - x0) / (x1 - x0)

@@ -15,7 +15,9 @@ chance that a utility excavation permit follows within a year, and names the per
 `pipeline/build.py` downloads permits, resurfacing records and pavement ratings from NYC Open Data, matches
 them block by block on street names, fits a four-feature logistic model on blocks paved in the first complete
 year, and tests it on later years using only records dated before each paving date. If the model does not
-clearly beat plain permit counting, the app uses the counting rule instead. The site in `docs/` is static and
+clearly beat plain permit counting, the app uses the counting rule instead. The raw scores are over-confident
+for very busy blocks, so the percentage shown is calibrated on the training year, and the app reports how often
+each stated level actually happened in later years. The site in `docs/` is static and
 draws the map with the [PlayCanvas](https://playcanvas.com) engine. A GitHub Action refreshes the data weekly.
 
 Data note: the permit dataset stops filling its block code (`oftcode`) after mid-2025, so blocks are matched
