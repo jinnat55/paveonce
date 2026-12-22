@@ -10,14 +10,22 @@ HORIZON = 365
 GRACE = 7  # permits in the first week can belong to the paving job itself
 
 
-def block_key(oft):
-    """NYC 18-digit OFT code -> (street, crossA, crossB), crosses order-free. None if not a full block."""
-    if not oft or len(oft) != 18 or not oft.isdigit():
+BOROUGH_CODE = {"M": "Manhattan", "X": "Bronx", "B": "Brooklyn", "Q": "Queens", "S": "Staten Island"}
+
+
+def norm(name):
+    return " ".join((name or "").upper().split())
+
+
+def block_key(borough, on, cross_a, cross_b):
+    """(borough+street, crossA, crossB), crosses order-free. None if not a full block.
+
+    Names, not OFT codes: the permit dataset stops filling `oftcode` after mid-2025.
+    """
+    on, a, b = norm(on), norm(cross_a), norm(cross_b)
+    if not (borough and on and a and b) or a == b:
         return None
-    on, a, b = oft[:6], oft[6:12], oft[12:]
-    if "000000" in (on, a, b) or a == b:
-        return None
-    return (on, *sorted((a, b)))
+    return (f"{norm(borough)}|{on}", *sorted((a, b)))
 
 
 def is_utility(permit_type):

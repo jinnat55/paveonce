@@ -8,14 +8,13 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from core import (HORIZON, History, auc, block_key, fit_logistic, is_utility,  # noqa: E402
-                  predict, top_share)
+from core import (BOROUGH_CODE, HORIZON, History, auc, block_key, fit_logistic,  # noqa: E402
+                  is_utility, predict, top_share)
 
 BASE = "https://data.cityofnewyork.us/resource/{}.json?{}"
 PERMITS, PAVED, RATINGS = "tqtj-sjs8", "ffaf-8mrv", "6yyb-pb25"
 EPOCH = date(2020, 1, 1)
 OUT = Path(__file__).resolve().parents[1] / "docs" / "data"
-BOROUGH = {"1": "Manhattan", "2": "Bronx", "3": "Brooklyn", "4": "Queens", "5": "Staten Island"}
 
 
 def fetch(dataset, select, where, page=50000):
@@ -58,17 +57,17 @@ def build(permit_rows, paved_rows, rating_rows, today):
     now = day(today)
     info = {}  # block -> latest rating record (name, geometry)
     for r in sorted(rating_rows, key=lambda r: r.get("inspection", "")):
-        key = block_key(r.get("oftcode"))
+        key = block_key(r.get("boroughname"), r.get("onstreetna"), r.get("fromstreet"), r.get("tostreetna"))
         geom = r.get("the_geom", {}).get("coordinates")
         score = float(r.get("systemrating") or 0)
         if key and geom and score > 0:
             info[key] = {"name": r.get("onstreetna", "").strip(), "a": r.get("fromstreet", "").strip(),
-                         "b": r.get("tostreetna", "").strip(), "boro": BOROUGH.get(key[0][0], ""),
+                         "b": r.get("tostreetna", "").strip(), "boro": r.get("boroughname", ""),
                          "rating": score, "inspected": day(r["inspection"]), "line": thin(geom[0])}
 
     permits, names = [], {}
     for p in permit_rows:
-        key = block_key(p.get("oftcode"))
+        key = block_key(p.get("boroughname"), p.get("onstreetname"), p.get("fromstreetname"), p.get("tostreetname"))
         start = p.get("issuedworkstartdate")
         if not key or not start:
             continue
@@ -77,10 +76,17 @@ def build(permit_rows, paved_rows, rating_rows, today):
         who = p.get("permitteename", "UNKNOWN").strip()
         permits.append((key, day(start), is_utility(kind), emerg, names.setdefault(who, who)))
     hist = History(permits)
+    recent_rows = [p for p in permit_rows if day(p.get("issuedworkstartdate") or "2000-01-01") >= now - 365]
+    if recent_rows:
+        matched = sum(1 for p in recent_rows if block_key(p.get("boroughname"), p.get("onstreetname"),
+                      p.get("fromstreetname"), p.get("tostreetname"))) / len(recent_rows)
+        if matched < 0.5:
+            raise SystemExit(f"only {matched:.0%} of last year's permits map to a block; refusing to publish")
 
     paved = {}
     for r in paved_rows:
-        key = block_key(r.get("oft_code"))
+        key = block_key(BOROUGH_CODE.get(r.get("borough_code")), r.get("location_on_street"),
+                        r.get("location_from_street"), r.get("location_to_street"))
         end = r.get("location_actual_paving_end_date")
         if key and end and day(end) <= now:
             paved[key] = max(paved.get(key, 0), day(end))
@@ -179,11 +185,11 @@ def build(permit_rows, paved_rows, rating_rows, today):
 
 def main():
     today = date.today().isoformat()
-    permits = fetch(PERMITS, "oftcode,issuedworkstartdate,permittypedesc,emergencyissuedate,permitteename",
+    permits = fetch(PERMITS, "boroughname,onstreetname,fromstreetname,tostreetname,issuedworkstartdate,permittypedesc,emergencyissuedate,permitteename",
                     "permitseriesshortdesc='STREET OPENING PERMIT' AND issuedworkstartdate>='2022-01-01'")
-    paved = fetch(PAVED, "oft_code,location_actual_paving_end_date",
+    paved = fetch(PAVED, "borough_code,location_on_street,location_from_street,location_to_street,location_actual_paving_end_date",
                   "project_type='Block' AND location_actual_paving_end_date>='2023-01-01'")
-    ratings = fetch(RATINGS, "oftcode,onstreetna,fromstreet,tostreetna,systemrating,inspection,the_geom",
+    ratings = fetch(RATINGS, "boroughname,onstreetna,fromstreet,tostreetna,systemrating,inspection,the_geom",
                     "inspection>='2021-01-01'", page=20000)
     summary, blocks = build(permits, paved, ratings, today)
     OUT.mkdir(parents=True, exist_ok=True)

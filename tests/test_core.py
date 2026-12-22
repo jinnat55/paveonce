@@ -13,10 +13,11 @@ K = ("313980", "336930", "375430")
 
 
 class Core(unittest.TestCase):
-    def test_block_key_ignores_cross_order_and_rejects_points(self):
-        self.assertEqual(block_key("313980336930375430"), block_key("313980375430336930"))
-        self.assertIsNone(block_key("110510134510000000"))
-        self.assertIsNone(block_key("abc"))
+    def test_block_key_ignores_cross_order_spacing_and_rejects_points(self):
+        self.assertEqual(block_key("Brooklyn", "AVENUE  H ", "EAST 1 ST", "EAST 2 ST"),
+                         block_key("BROOKLYN", "avenue h", "East 2 St", "East 1 St"))
+        self.assertIsNone(block_key("Brooklyn", "AVENUE H", "EAST 1 ST", ""))
+        self.assertIsNone(block_key("Brooklyn", "AVENUE H", "EAST 1 ST", "EAST 1 ST"))
 
     def test_classification(self):
         self.assertTrue(is_utility("REPAIR GAS - PROTECTED"))
@@ -56,15 +57,17 @@ class EndToEnd(unittest.TestCase):
             return (date(2022, 1, 1) + timedelta(days=d)).isoformat()
 
         for i in range(200):
-            oft = f"3{i:05d}400000400001"
+            names = {"onstreetname": f"STREET {i}", "fromstreetname": "A ST", "tostreetname": "B ST", "boroughname": "Brooklyn"}
             busy = i % 3 == 0
             for year in (0, 1, 2):
                 if busy:
-                    permits.append({"oftcode": oft, "permittypedesc": "REPAIR GAS", "permitteename": "X",
+                    permits.append({**names, "permittypedesc": "REPAIR GAS", "permitteename": "X",
                                     "issuedworkstartdate": stamp(year * 365 + random.randint(0, 300))})
             end = stamp(365 * (1 + i % 2) + 150)
-            paved.append({"oft_code": oft, "location_actual_paving_end_date": end})
-            ratings.append({"oftcode": oft, "systemrating": "3", "inspection": "2026-01-01", "onstreetna": "A",
+            paved.append({"borough_code": "B", "location_on_street": f"STREET {i}", "location_from_street": "B ST",
+                          "location_to_street": "A ST", "location_actual_paving_end_date": end})
+            ratings.append({"boroughname": "Brooklyn", "fromstreet": "A ST", "tostreetna": "B ST", "systemrating": "3",
+                            "inspection": "2026-01-01", "onstreetna": f"STREET {i}",
                             "the_geom": {"coordinates": [[[-73.9, 40.7], [-73.901, 40.701]]]}})
         summary, blocks = build.build(permits, paved, ratings, "2026-12-23")
         self.assertEqual(summary["paved"], 100)
